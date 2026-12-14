@@ -7,12 +7,43 @@
 <meta property="og:title" content="Popbots: Pixel Shooter Puzzle">
 <meta property="og:description" content="Free on Google Play and the App Store">
 <script>
+// The page behind the links of the game (https://savino-git.github.io/popbots/get/): sends a phone to its store.
+// With ?battle=CODE (a friend's challenge, 1.2) it opens the game on that battle, with ?friend=NICKNAME to ask that
+// player to be friends; and the store where there is no game.
 (function () {
   var ua = navigator.userAgent || '';
   var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var android = /Android/i.test(ua);
-  if (ios) location.replace('https://apps.apple.com/app/id6840964719');
-  else if (android) location.replace('https://play.google.com/store/apps/details?id=com.shakragames.popbots');
+  var store = ios ? 'https://apps.apple.com/app/id6840964719'
+                  : 'https://play.google.com/store/apps/details?id=com.shakragames.popbots';
+  var battle = /[?&]battle=([A-Za-z0-9]{4,16})(?:&|$)/.exec(location.search);
+  var found = battle || /[?&]friend=([A-Za-z0-9]{3,12})(?:&|$)/.exec(location.search);
+  if (!found) {
+    if (ios || android) location.replace(store);
+    return;
+  }
+  var code = battle ? found[1].toUpperCase() : found[1];
+  var path = (battle ? 'battle/' : 'friend/') + code;
+  var open = android
+    ? 'intent://' + path + '#Intent;scheme=popbots;package=com.shakragames.popbots;S.browser_fallback_url=' +
+      encodeURIComponent(store) + ';end'
+    : 'popbots://' + path;
+  document.addEventListener('DOMContentLoaded', function () {
+    document.getElementById('battle').hidden = false;
+    document.getElementById('code').textContent = code;
+    if (!battle) {
+      document.getElementById('what').textContent = 'wants to be your friend on Popbots!';
+      document.getElementById('play').textContent = 'Open the game';
+      document.getElementById('battle').insertBefore(document.getElementById('code'), document.getElementById('what'));
+    }
+    if (ios || android) {
+      var play = document.getElementById('play');
+      play.hidden = false;
+      play.href = open;
+    }
+  });
+  // Straight into the game where the browser allows it; the button does it everywhere.
+  if (ios || android) setTimeout(function () { location.href = open; }, 300);
 })();
 </script>
 <style>
@@ -20,10 +51,19 @@
          background: #1b1036; color: #fff; font-family: system-ui, sans-serif; text-align: center; }
   a { display: block; width: 240px; padding: 14px; border-radius: 14px; background: #000; color: #fff; text-decoration: none;
       font-weight: 600; border: 1px solid #555; }
+  [hidden] { display: none; }
+  .code { font-size: 34px; font-weight: 800; letter-spacing: 4px; color: #ffd84a; margin: 6px 0 14px; }
+  .play { margin: 0 auto; background: #18b85a; border: 0; }
 </style>
 </head>
 <body>
   <h1>Popbots</h1>
+  <div id="battle" hidden>
+    <p id="what">A friend challenges you to a battle!</p>
+    <p class="code" id="code"></p>
+    <a class="play" id="play" hidden>Play the battle</a>
+    <p>No game yet? Get it, then open this link again.</p>
+  </div>
   <a href="https://play.google.com/store/apps/details?id=com.shakragames.popbots">Get it on Google Play</a>
   <a href="https://apps.apple.com/app/id6840964719">Download on the App Store</a>
 </body>
