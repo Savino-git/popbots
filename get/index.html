@@ -13,12 +13,93 @@
 // The page behind the links of the game (https://savino-git.github.io/popbots/get/): sends a phone to its store.
 // With ?battle=CODE (a friend's challenge, 1.2) it opens the game on that battle, with ?friend=NICKNAME to ask that
 // player to be friends; and the store where there is no game. On a computer: the page with both stores and a QR code.
+// With ?i=CODE (an invite, "Invita un amico") it shows the code to type in the game, with a copy button, and sends the
+// phone to its store a few seconds later.
 (function () {
   var ua = navigator.userAgent || '';
   var ios = /iPhone|iPad|iPod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
   var android = /Android/i.test(ua);
   var store = ios ? 'https://apps.apple.com/app/id6840964719'
                   : 'https://play.google.com/store/apps/details?id=com.shakragames.popbots';
+  var invite = /[?&]i=([A-Za-z0-9]{6})(?:&|$)/.exec(location.search);
+  invite = invite && invite[1].toUpperCase();
+  // The letters of InviteRules (lib/config/invite.dart): no 0, 1, I, L, O.
+  if (invite && !/^[A-HJKMNP-Z2-9]{6}$/.test(invite)) invite = null;
+  if (invite) {
+    var words = {
+      en: ['A friend invites you to Popbots!', 'Type this code in Popbots: a legendary chest for you and your friend!',
+           'Copy code', 'Copied!', 'Get Popbots'],
+      it: ['Un amico ti invita su Popbots!', 'Scrivi questo codice in Popbots: baule leggendario per te e per il tuo amico!',
+           'Copia il codice', 'Copiato!', 'Scarica Popbots'],
+      es: ['¡Un amigo te invita a Popbots!', 'Escribe este código en Popbots: ¡un cofre legendario para ti y para tu amigo!',
+           'Copiar código', '¡Copiado!', 'Descargar Popbots'],
+      fr: ['Un ami t’invite sur Popbots !', 'Tape ce code dans Popbots : un coffre légendaire pour toi et ton ami !',
+           'Copier le code', 'Copié !', 'Télécharger Popbots'],
+      de: ['Ein Freund lädt dich zu Popbots ein!', 'Gib diesen Code in Popbots ein: eine legendäre Truhe für dich und deinen Freund!',
+           'Code kopieren', 'Kopiert!', 'Popbots holen'],
+      pt: ['Um amigo te convida para o Popbots!', 'Digite este código no Popbots: um baú lendário para você e seu amigo!',
+           'Copiar código', 'Copiado!', 'Baixar Popbots'],
+      ja: ['友だちがPopbotsに招待しています！', 'Popbotsでこのコードを入力してね：あなたと友だちに伝説の宝箱！',
+           'コードをコピー', 'コピーしました！', 'Popbotsを入手'],
+      ko: ['친구가 Popbots에 초대했어요!', 'Popbots에서 이 코드를 입력하세요: 나와 친구에게 전설 상자!',
+           '코드 복사', '복사했어요!', 'Popbots 받기'],
+      tr: ['Bir arkadaşın seni Popbots’a davet ediyor!', 'Bu kodu Popbots’ta yaz: sana ve arkadaşına efsanevi sandık!',
+           'Kodu kopyala', 'Kopyalandı!', 'Popbots’u indir'],
+      zh: ['朋友邀請你玩 Popbots！', '在 Popbots 輸入這個代碼：你和朋友都得到傳說寶箱！',
+           '複製代碼', '已複製！', '下載 Popbots'],
+      id: ['Temanmu mengajakmu main Popbots!', 'Ketik kode ini di Popbots: peti legendaris untukmu dan temanmu!',
+           'Salin kode', 'Tersalin!', 'Unduh Popbots'],
+      vi: ['Bạn của bạn mời bạn chơi Popbots!', 'Nhập mã này trong Popbots: rương huyền thoại cho bạn và bạn của bạn!',
+           'Sao chép mã', 'Đã sao chép!', 'Tải Popbots']
+    };
+    var lang = (navigator.language || 'en').slice(0, 2).toLowerCase();
+    var w = words[lang] || words.en;
+    document.addEventListener('DOMContentLoaded', function () {
+      document.documentElement.lang = words[lang] ? lang : 'en';
+      document.body.className = 'inviting';
+      document.getElementById('invite').hidden = false;
+      document.getElementById('invite-head').textContent = w[0];
+      document.getElementById('invite-code').textContent = invite;
+      document.getElementById('invite-line').textContent = w[1];
+      var copy = document.getElementById('invite-copy');
+      var label = document.getElementById('invite-copy-label');
+      label.textContent = w[2];
+      copy.addEventListener('click', function () {
+        var done = function () {
+          label.textContent = w[3];
+          copy.className = 'copy done';
+          setTimeout(function () { label.textContent = w[2]; copy.className = 'copy'; }, 2500);
+        };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(invite).then(done, function () { if (fallback()) done(); });
+        } else if (fallback()) done();
+      });
+      // Older browsers: the code selected and copied the old way.
+      function fallback() {
+        var t = document.createElement('textarea');
+        t.value = invite;
+        t.setAttribute('readonly', '');
+        t.style.position = 'fixed';
+        t.style.opacity = '0';
+        document.body.appendChild(t);
+        t.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(t);
+        return ok;
+      }
+      // On a phone, its store (the page goes there by itself too); a computer has both stores and the QR code below.
+      if (ios || android) {
+        var get = document.getElementById('invite-get');
+        get.textContent = w[4];
+        get.href = store;
+        get.hidden = false;
+      }
+    });
+    // Time to read (and copy) the code, then the store; the button goes there at once.
+    if (ios || android) setTimeout(function () { location.href = store; }, 6000);
+    return;
+  }
   var battle = /[?&]battle=([A-Za-z0-9]{4,16})(?:&|$)/.exec(location.search);
   var found = battle || /[?&]friend=([A-Za-z0-9]{3,12})(?:&|$)/.exec(location.search);
   if (!found) {
@@ -75,13 +156,38 @@
   #battle p { margin: 4px 0; }
   .code { font-size: 34px; font-weight: 700; letter-spacing: 4px; color: #ffd84a; }
   .play { display: inline-block; margin: 8px 0; padding: 12px 22px; border-radius: 14px; background: #18b85a; color: #fff; text-decoration: none; font-weight: 600; }
+  #invite { margin: 18px auto 0; padding: 18px clamp(14px, 4vw, 22px) 20px; border-radius: 20px; background: rgba(20, 10, 60, .8); width: 100%; max-width: 420px;
+            border: 2px solid rgba(255, 216, 74, .45); box-shadow: 0 12px 32px rgba(0,0,0,.35); }
+  #invite-head { margin: 0; font-size: clamp(18px, 5.4vw, 21px); font-weight: 600; line-height: 1.25; }
+  #invite-code { margin: 14px 0 16px; padding: 6px 0 6px .2em; font-size: clamp(36px, 11vw, 50px); letter-spacing: .2em; line-height: 1.15;
+                 border: 2px dashed #ffd84a; border-radius: 14px; background: rgba(255, 216, 74, .1); user-select: all; -webkit-user-select: all; }
+  .copy { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-width: 210px; padding: 11px 22px; border-radius: 14px;
+          border: 2px solid #ffd84a; background: transparent; color: #ffd84a; font: 600 18px Fredoka, system-ui, sans-serif; cursor: pointer;
+          transition: background .15s, color .15s, transform .15s; }
+  .copy:hover { transform: translateY(-2px); }
+  .copy svg { width: 20px; height: 20px; flex: none; fill: currentColor; }
+  .copy.done { background: #ffd84a; color: #1b1036; }
+  #invite-line { margin: 16px 0 0; font-size: 17px; font-weight: 500; line-height: 1.35; }
+  #invite-get { margin: 16px 0 0; padding: 13px 30px; font-size: 19px; box-shadow: 0 4px 0 #0f8a41; }
+  .inviting .logo { width: min(300px, 56vw); }
+  .inviting .sub { margin-top: 22px; }
   @media (max-width: 760px) { body { background-position: 30% center; } .qr { display: none; } }
 </style>
 </head>
 <body>
   <main>
     <img class="logo" src="img/logo.webp" alt="Popbots">
-    <div id="battle" hidden>
+    <div id="invite" class="card" hidden>
+      <p id="invite-head"></p>
+      <p class="code" id="invite-code"></p>
+      <button class="copy" id="invite-copy" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 1H6a2 2 0 0 0-2 2v12h2V3h10V1zm3 4H10a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2zm0 16H10V7h9v14z"/></svg>
+        <span id="invite-copy-label"></span>
+      </button>
+      <p id="invite-line"></p>
+      <a class="play" id="invite-get" hidden></a>
+    </div>
+    <div id="battle" class="card" hidden>
       <p id="what">A friend challenges you to a battle!</p>
       <p class="code" id="code"></p>
       <a class="play" id="play" hidden>Play the battle</a>
